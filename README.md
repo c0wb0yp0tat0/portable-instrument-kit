@@ -78,6 +78,29 @@ passed nine of nine three times in a row.
 
 MIT licensed, inherited from the upstream project (see `LICENSE`).
 
+## Sources and context
+
+The acceptance rule in this repo is not home-grown; it is applied conditional probability, and the
+reason it matters was documented before we got here:
+
+- **Conditional probability — the transposed conditional.** *"Jack and Rose Were a Conditional
+  Probability Problem Before the Door"*, iknahar —
+  https://iknahar.medium.com/conditional-probability-shrinks-sample-space-35262e87c5e3
+  `P(lived | woman) = 73%` versus `P(woman | lived) = 48%`: two different questions, one sample space
+  shrinking. This is why the kit reports `P(green | platform)` and never a pooled `P(green)`.
+- **Why the stakes are not abstract.** *"Does AI threaten one gender in particular? Yes"*, Law and
+  Ethics in Tech —
+  https://medium.com/law-and-ethics-in-tech/does-ai-threaten-one-gender-in-particular-yes-0eca461a861d
+  Automated decisions made on reports rather than evidence, with the people at the receiving end
+  documented by name and country.
+- **Innvariance as the test.** *"Eigenvalues & Eigenvectors explained"*, Towards AI —
+  https://pub.towardsai.net/eigenvalues-eigenvectors-data-science-explained-73ce895c4ce8
+  *eigen* = own: the direction a transform cannot budge. A rule that changes under a change of
+  runtime or platform was never the rule. That is what the nine seats are for.
+
+The demonstration and its receipts were published in the author's X thread; the thread URL goes here
+when it is live, not before.
+
 ## What this does not claim
 
 - Nothing about the browser WASI-shim leg — untested.
