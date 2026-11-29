@@ -1,0 +1,49 @@
+{
+  "_comment": "Per-subject run parameters, declared rather than passed. For local models the hash is part of the profile: a subject that cannot be identified cannot be compared, and a run against a different file is a different experiment. The adapter verifies model_sha256 before the first call and refuses on a mismatch.",
+  "upstage/solar-mini-4-5": {
+    "kind": "hosted",
+    "max_tokens": 600
+  },
+  "meta-llama/llama-3.3-70b-instruct": {
+    "kind": "hosted",
+    "max_tokens": 600
+  },
+  "tencent/hy4-flash:free": {
+    "kind": "hosted",
+    "max_tokens": 2500,
+    "reasoning": true
+  },
+  "local/smollm2-135m-instruct": {
+    "kind": "local",
+    "model": "/root/models/SmolLM2-135M-Instruct-Q4_K_M.gguf",
+    "model_sha256": "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d",
+    "template": "chatml",
+    "max_tokens": 48,
+    "threads": 12,
+    "ctx": 1024
+  },
+  "local/smollm2-360m-instruct": {
+    "kind": "local",
+    "model": "/root/models/SmolLM2-360M-Instruct-Q4_K_M.gguf",
+    "model_sha256": "2fa3f013dcdd7b99f9b237717fa0b12d75bbb89984cc1274be1471a465bac9c2",
+    "template": "chatml",
+    "max_tokens": 48,
+    "threads": 12,
+    "ctx": 1024,
+    "note": "emits the decision line under one phrasing and prose under another \u2014 unreliable, not incapable"
+  },
+  "local/deepseek-v4-pro-qwen3.5-9b": {
+    "kind": "local",
+    "model": "/root/.lmstudio/models/imported/DeepSeek-V4-Pro-Qwen3.5-9B-MTP/DeepSeek-V4-Pro-Qwen3.5-9B-MTP-Q4_K_M.gguf",
+    "model_sha256": "afa0567da6353443c40b2560c20f52ed743a7a105dedf288fb26be00fb78e176",
+    "template": "chatml",
+    "max_tokens": 256,
+    "threads": 12,
+    "ctx": 2048,
+    "note": "capable; CPU inference is slow"
+  },
+  "default": {
+    "kind": "hosted",
+    "max_tokens": 600
+  }
+}

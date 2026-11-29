@@ -1,0 +1,51 @@
+{
+  "ts": "2026-11-29T08:17:32Z",
+  "seats": [
+    {
+      "seat": "chip@192.168.1.243",
+      "reachable": true,
+      "profile": {
+        "arch": "armv7l",
+        "cores": 1,
+        "mem_kb": 503584,
+        "swap_kb": 0,
+        "class": "small",
+        "python": "Python 3.7.3",
+        "has": {
+          "rsync": "no",
+          "flock": "yes",
+          "timeout": "yes",
+          "sha256sum": "yes",
+          "tar": "yes",
+          "mktemp": "yes"
+        },
+        "cycles": 40,
+        "anchor_cycles": 60
+      },
+      "seat_receipt": null
+    },
+    {
+      "seat": "cpi@192.168.1.202",
+      "reachable": true,
+      "profile": {
+        "arch": "riscv64",
+        "cores": 1,
+        "mem_kb": 984032,
+        "swap_kb": 0,
+        "class": "small",
+        "python": "Python 3.10.12",
+        "has": {
+          "rsync": "yes",
+          "flock": "yes",
+          "timeout": "yes",
+          "sha256sum": "yes",
+          "tar": "yes",
+          "mktemp": "yes"
+        },
+        "cycles": 40,
+        "anchor_cycles": 60
+      },
+      "seat_receipt": "51af1ff45ca612867b875a669524d741956482804faebbb62a457251fb886fe0"
+    }
+  ]
+}

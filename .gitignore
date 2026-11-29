@@ -1,0 +1,3 @@
+.battery-tmp/
+kit/receipts/*.txt
+__pycache__/

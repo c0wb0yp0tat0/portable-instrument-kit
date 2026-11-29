@@ -1,0 +1,8 @@
+{
+  "host": "pve",
+  "ts": "2026-11-29T10:29:07Z",
+  "kit_sha256": "bdbe38d582e76f2ee3e90a6190d9e6cab48fe01a0eb408b3cd2ef779ca140bf5",
+  "seat_receipt_sha256": "70b07feacd45263af6acc907a2d88c8c69e78d9b6b79d2c02357e664766d9e2a",
+  "kitted": true,
+  "wasi_gap": false
+}

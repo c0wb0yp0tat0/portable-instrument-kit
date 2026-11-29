@@ -1,0 +1,90 @@
+{
+  "_comment": "Per-seat build profiles: hardware -> toolchain -> flags -> runtime limits. Derived from /proc/cpuinfo, /proc/meminfo, uname, and the vendor docs, per device. One entry per seat; the build script reads this instead of guessing.",
+  "chip": {
+    "hardware": {
+      "soc": "Allwinner R8",
+      "core": "ARM Cortex-A8",
+      "arch": "armv7l",
+      "simd": "NEON (VFPv3-D32 + NEON); half-precision CONVERSION present (vcvt.f32.f16)",
+      "ram_mb": 492,
+      "swap_mb": 0,
+      "storage": "4 GB NAND / UBI rootfs",
+      "kernel": "4.4.13-ntc-mlc (2016)",
+      "glibc": "2.28 (Debian buster)"
+    },
+    "toolchain": {
+      "triple": "arm-linux-gnueabihf",
+      "cc": "arm-linux-gnueabihf-gcc",
+      "cxx": "arm-linux-gnueabihf-g++"
+    },
+    "flags": {
+      "march": "-march=armv7-a",
+      "mfpu": "-mfpu=vfpv3-d16",
+      "mfloat": "-mfloat-abi=hard",
+      "link": "-static",
+      "why": "SCALAR, no NEON. The A8 reports NEON and ARM's docs say half-precision CONVERSION is part of ARMv7 NEON, but a -mfpu=neon-fp16 build SIGILLed at runtime on this device (rc=132) \u2014 so the capability the docs grant is not the capability this silicon executes. vfpv3-d16 keeps float in hardware and leaves vectors out. -static because the cross toolchain's glibc is far newer than the seat's 2.28; -DGGML_OPENMP=OFF because libgomp has no static lib in the cross toolchain and the seat has one core."
+    },
+    "runtime": {
+      "threads": 1,
+      "ctx": 512,
+      "max_tokens": 96,
+      "flags": [
+        "-lm none",
+        "--no-warmup",
+        "-no-cnv"
+      ],
+      "why": "no swap and ~490 MB: mmap of a 105 MB model plus KV cache is survivable but warmup doubles peak; one thread because one core."
+    },
+    "software": {
+      "system_python": "3.7.3 (too old for the probes' f-string/stdlib assumptions in places)",
+      "usable_python": "/home/chip/py/python/bin/python3 (3.15.2 prebuilt)",
+      "note": "the kit runs under the prebuilt 3.15.2; the system python is left alone"
+    },
+    "measured": {
+      "neon_fp16_build": "SIGILL rc=132",
+      "scalar_build": "pending",
+      "runtime_flag_note": "current llama.cpp uses -lm none (--load-mode) instead of --no-mmap"
+    }
+  },
+  "uconsole": {
+    "hardware": {
+      "soc": "Allwinner D1",
+      "core": "T-Head XuanTie C906",
+      "arch": "riscv64",
+      "isa": "rv64imafdcvu",
+      "simd": "RVV draft 0.7.1 \u2014 NOT RVV 1.0; mainline gcc emits 1.0 and the core faults on it",
+      "ram_mb": 961,
+      "swap_mb": 0,
+      "storage": "29.7 GB eMMC",
+      "kernel": "5.4.61+",
+      "glibc": "2.35 (Ubuntu jammy)"
+    },
+    "toolchain": {
+      "triple": "riscv64-linux-gnu",
+      "cc": "riscv64-linux-gnu-gcc",
+      "cxx": "riscv64-linux-gnu-g++"
+    },
+    "flags": {
+      "march": "-march=rv64gc",
+      "mabi": "-mabi=lp64d",
+      "link": "-static",
+      "why": "no V in -march: the C906 implements the 0.7.1 draft (see riscv-v-spec 0.7.1, 'implemented by THead in C906/C910'), so RVV 1.0 code SIGILLs. F/D kept: the C906 has a real FPU. -static avoids any glibc skew."
+    },
+    "runtime": {
+      "threads": 1,
+      "ctx": 512,
+      "max_tokens": 96,
+      "flags": [
+        "--no-mmap",
+        "--no-warmup",
+        "-no-cnv"
+      ],
+      "why": "one core, no swap; the D1 is faster than the A8 (~8.8 vs ~0.5 tok/s on the 15M model), so the same depth is affordable."
+    },
+    "software": {
+      "system_python": "3.10.12",
+      "usable_python": "python3 (3.10.12)",
+      "note": "probes run on the system python; the kit's syntax floor is 3.10"
+    }
+  }
+}

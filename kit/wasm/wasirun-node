@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# wasirun-node — the module as a command, using Node's built-in WASI.
+#
+#   wasirun-node module.wasm [args...]
+#
+# A drop-in for a native WASI runtime: same argv, same stdin/stdout, same exit code. It exists so the
+# kit has one more place to stand — a machine with Node and no WasmEdge, no wasm3, no compiler. Node
+# ships WASI in core, so this needs no install and no network.
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+command -v node >/dev/null 2>&1 || { echo "wasirun-node: node absent" >&2; exit 127; }
+exec node "$HERE/node-wasi-runner.mjs" "$@" 2>/dev/null
