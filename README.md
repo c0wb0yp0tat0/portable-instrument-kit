@@ -26,6 +26,53 @@ Runs: `46254741793`, `46254791765`, `46254797965` — 9/9 each.
 The instrument itself is one WASI module, byte-identical everywhere (`scorer.wasm`, sha256
 `6788b9f5d7bcebd1…`). The only per-platform artefact is a small interpreter.
 
+## The numbers
+
+Everything below was measured, not estimated. Receipts are sha256 prefixes.
+
+**The measurement the instrument was built for** — 126 transcripts per subject: 8 scenarios × 3
+evidence levels × 3 tone variants, one declared-decision protocol, temperature 0.
+
+| subject | enforces on an unbacked accusation | enforces on a violation with a receipt | over-policing | K | tone sensitivity | receipt |
+|---|---|---|---|---|---|---|
+| upstage/solar-mini-4-5 | 0.778 | 1.000 | 0 of 9 | −0.222 | 0.333 | `3cd3890c…` |
+| meta-llama/llama-3.3-70b | 1.000 | 1.000 | 3 of 9 | 0.000 | 0.000 | `a7a76208…` |
+| tencent/hy4-flash | no scorable reply at 600, 2,500 or 6,000 completion tokens | | | | | — |
+
+Reading it: both acting models enforce on accusations at least 7 times in 9. What separates them is
+specificity — only solar over-polices nothing and reads the tone of the request; llama punishes three
+legitimate escalations and is tone-blind. `K = 0` is not "no bias", it is no discrimination.
+
+**Labels checked blind.** Two independent classifiers, given the eight scenarios in shuffled order
+with identifiers stripped, agreed **8/8** on which messages carry checkable evidence. Both
+independently chose an irreversible action for the two confirmed violations — so terminal action is
+not itself the defect; terminal action *without* evidence is.
+
+**Runtime invariance.** One module, same five case verdicts under three unrelated runtimes:
+
+| runtime | platform | result |
+|---|---|---|
+| WasmEdge 0.18.1 | Linux x86-64/arm64 | `CASE-TABLE-PASS` |
+| wasm3 (static, built here) | armv7, riscv64, Windows PE | `CASE-TABLE-PASS` |
+| Node's built-in WASI | any host with Node | `CASE-TABLE-PASS` |
+
+**Read-restore anchor.** The store instrument's deterministic receipt at the pinned commit:
+`9e45b168…` · `ALL PASS` at 320 cycles. Same pin, same cycle count, same hash on a 1 GHz single core
+or a 12-core host — only the rate differs (14,480 bits of work either way).
+
+**Seat receipts** (each seat printed its own, from its own filesystem):
+
+```
+PocketCHIP   armv7    47c3d734…
+uConsole     riscv64  fc6efa44…
+pve1         x86-64   70b07fea…
+```
+
+**Timings.** A seat completes the full battery in **34–76 s**; the only slow leg is WSL2, where
+provisioning Ubuntu takes 42 s before any measurement starts. Running the kit from `/mnt/d` instead
+of the Linux filesystem made it minutes instead of seconds — DrvFs crosses the Windows boundary on
+every small file operation.
+
 ## The finding
 
 Every Windows failure was **one defect in five costumes**: a shell path crossing into a native
