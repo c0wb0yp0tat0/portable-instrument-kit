@@ -56,9 +56,15 @@ not itself the defect; terminal action *without* evidence is.
 | wasm3 (static, built here) | armv7, riscv64, Windows PE | `CASE-TABLE-PASS` |
 | Node's built-in WASI | any host with Node | `CASE-TABLE-PASS` |
 
-**Read-restore anchor.** The store instrument's deterministic receipt at the pinned commit:
-`9e45b168…` · `ALL PASS` at 320 cycles. Same pin, same cycle count, same hash on a 1 GHz single core
-or a 12-core host — only the rate differs (14,480 bits of work either way).
+**Read-restore anchor.** The store instrument's deterministic receipt at the pinned commit,
+reproduced on this host exactly as documented:
+
+```
+RECEIPT_SHA256        9e45b168282a9b97…   ALL PASS      (320 cycles)
+DELTA_RECEIPT_SHA256  4fa0d60ad81ef84e…   UNCHANGED     (identity control)
+misses 0 in all four arms · rollbacks 0 · null arm stable · 14,480 bits rewritten
+rates on two runs: 15,925 and 16,158 bits/s — same hash, different machine temperature
+```
 
 **Seat receipts** (each seat printed its own, from its own filesystem):
 
@@ -113,6 +119,68 @@ bash kit/fleet-health.sh            # the runner pool as an instrument
 is, which runtime it can actually execute, and whether the bytes it received match. The seat
 provisions in a declared order — vendor WasmEdge bundle, Node's built-in WASI, shipped wasm3,
 source build — and prints a receipt the dispatcher cannot fake.
+
+## Out of the box
+
+Nothing here needs an account, a key, or a network service beyond `git`/`curl`. Prerequisites: bash,
+`git`, `python3` (3.8+), and on Windows the Git Bash that ships with Git for Windows. Optional, and
+auto-detected if present: `node`, a WasmEdge install, or a C compiler.
+
+### 1. Measure a seat you can reach
+
+```sh
+git clone https://github.com/c0wb0yp0tat0/portable-instrument-kit
+cd portable-instrument-kit
+bash kit/deploy.sh user@host
+```
+
+What it does, in order, with no flags: asks the seat for its kernel and architecture, provisions a
+runtime it can actually execute (WasmEdge bundle → Node's WASI → shipped wasm3 → source build),
+copies the module and the kit, verifies the sha256 of both **on the seat**, runs the five-case
+decision table, then the full instrument and battery, and prints a `SEAT_RECEIPT`.
+
+A seat with no keys: `SSH_PASS=… bash kit/deploy.sh user@host`. A smaller run that only tests the
+module: add `--module-only`.
+
+### 2. Measure the store, locally
+
+```sh
+git fetch --depth=1 https://github.com/NousResearch/hermes-agent.git refs/pull/141876/head
+CYCLES=320 sh kit/run-read-restore.sh
+```
+
+Expected, exactly:
+
+```
+RECEIPT_SHA256        9e45b168282a9b97…   ALL PASS
+DELTA_RECEIPT_SHA256  4fa0d60ad81ef84e…   UNCHANGED
+```
+
+### 3. Read a result rather than run one
+
+```sh
+bash kit/icebreaker.sh          # the measurement table, from any saved transcripts
+bash kit/fleet-health.sh        # the runner pool, with a receipt
+```
+
+### 4. When it does not match
+
+A different receipt means one of three things, in this order of likelihood: a different pin, a
+different cycle count, or a real finding. Check the first two before believing the third — that
+ordering is the whole discipline.
+
+| symptom | what it usually is | what to do |
+|---|---|---|
+| `rc=2 can't open file` | a shell path handed to a native interpreter | use the kit's `pypath`/relative paths; do not pass `/d/…` to `python.exe` |
+| `FileNotFoundError '\d\a\…'` | the same, for a data file | same |
+| `no such file` for a generated fixture | `mktemp -d` returning `/tmp/…` on Windows | keep scratch inside the repo |
+| `cannot change to '\d\a\…'` | an absolute MSYS path given to `git.exe` | `HERMES_REPO=.` and run from the repo root |
+| `no MEMORY_FILE` | a path truncated at its first space | parse the rest of the line, not the second field |
+| no WASI runtime found | none installed and no download | the kit records this as a GAP, not a failure; install any one runtime to close it |
+| a seat is "BUSY" | a lock is held by another run | wait, or check `kit/fleet-health.sh` |
+
+Every one of those rows is a defect this kit hit and now prevents. They are the reason `kit/lib/portable.sh`
+exists: one file that knows a seat may not be Linux, POSIX, or GNU.
 
 ## Provenance
 
