@@ -1,49 +1,55 @@
 # portable-instrument-kit
 
-This puts a measurement instrument on a machine you can reach, and the machine proves it worked.
+**What this is.** A kit that puts a measurement instrument on a machine you can reach, and makes the
+machine prove it worked. One command, no flags, no assumptions about the platform.
+
+**The one command.**
 
 ```sh
 bash kit/deploy.sh user@host
 ```
 
-There are no flags. The script asks the seat what it is, because the seat is the only thing that
-knows. It reads the kernel and the architecture, then provisions a runtime that seat can actually
-execute: WasmEdge if the vendor ships a bundle for it, Node's built-in WASI if Node is there, the
-wasm3 build in this repo, or a compile from source. It copies the module and the kit, checks the
-sha256 of both on the seat, runs the instrument, and prints a receipt.
+**What it does, in order.**
 
-If the seat has no keys, pass a password: `SSH_PASS=... bash kit/deploy.sh user@host`.
+1. Asks the seat for its kernel and architecture. The seat answers; the dispatcher does not guess.
+2. Provisions a runtime the seat can execute: WasmEdge bundle, Node's built-in WASI, the wasm3 build
+   in this repo, or a compile from source.
+3. Copies the module and the kit.
+4. Verifies the sha256 of both on the seat, not locally.
+5. Runs the instrument and the battery.
+6. Prints a `SEAT_RECEIPT`.
 
-## The thing it gets right
+A seat with no keys takes a password: `SSH_PASS=... bash kit/deploy.sh user@host`.
 
-Most kits that claim to be portable fall over on Windows, and they fall over for one reason. A path
-lives in two namespaces. Git Bash writes `/d/...` and the native interpreter reads `D:\...`, and
-nothing warns you when you cross. The error you get back describes something else:
+## Why it works where other kits do not
 
-| you see | what happened |
+**The defect.** A path lives in two namespaces on Windows. Git Bash writes `/d/...`, the native
+interpreter reads `D:\...`, and nothing warns you when you cross. The error describes something else.
+
+| You see | What happened |
 |---|---|
-| `rc=2 can't open file` | the command line was split with POSIX rules and ate the backslashes |
-| `FileNotFoundError '\d\a\...'` | a shell path was handed to a native process |
-| `cannot change to '\d\a\...'` | the same, passed to git |
-| a generated file that is "missing" | `mktemp -d` returned `/tmp/...`, which the native process read as `\tmp\...` |
-| `no MEMORY_FILE` | the path was split at its first space and cut short |
+| `rc=2 can't open file` | command line split with POSIX rules; the backslashes were eaten |
+| `FileNotFoundError '\d\a\...'` | a shell path handed to a native process |
+| `cannot change to '\d\a\...'` | the same path handed to git |
+| a generated file that is "missing" | `mktemp -d` returned `/tmp/...`, read as `\tmp\...` |
+| `no MEMORY_FILE` | the path was split at its first space |
 
-This kit does not translate across that boundary. It removes it. Every path handed to an interpreter
-is relative to the repository root, and everything runs from there, so both sides mean the same string
-by it. Where a crossing cannot be avoided, `kit/lib/portable.sh` is the only file that knows about it.
-That file also carries the shims for utilities macOS and Git Bash do not ship, and it makes the lock
-optional where `flock` is absent rather than pretending to hold one.
+**The fix.** This kit removes the boundary instead of translating across it. Every path handed to an
+interpreter is relative to the repository root, and everything runs from there, so both sides mean the
+same string. Where a crossing cannot be avoided, `kit/lib/portable.sh` is the single file that knows
+about it. That file also carries shims for utilities macOS and Git Bash do not ship, and it makes the
+lock optional where `flock` is absent instead of pretending to hold one.
 
-Two rules follow from the same idea. A seat that cannot obtain a runtime records a gap and still
-counts its other checks. A step that fails prints its own output, because a captured failure is how
-five of the defects above survived several rounds of debugging.
+**Two rules follow.** A seat that cannot obtain a runtime records a gap and still counts its other
+checks. A step that fails prints its own output, because a captured failure is how five of the defects
+above survived several rounds.
 
 ## What you need
 
-Bash, git and Python 3.8 or newer. On Windows, the Git Bash that comes with Git for Windows. Node, a
-WasmEdge install and a C compiler are optional and detected if present.
+Bash, git, and Python 3.8 or newer. On Windows, the Git Bash that ships with Git for Windows. Node, a
+WasmEdge install, and a C compiler are optional and get detected if present.
 
-## What a run looks like
+## What a run prints
 
 ```
 seat=user@host os=Linux machine=riscv64 -> asset=wasm3-riscv64
@@ -54,22 +60,24 @@ table: 5 ok, 0 bad
 SEAT_RECEIPT 873160d3...
 ```
 
-The store instrument is deterministic, so it prints the same receipt on any machine that runs the
-same pin for the same number of cycles. At the pinned commit and 320 cycles the expected values are:
+The store instrument is deterministic. The same pin at the same cycle count prints the same receipt on
+any machine. At the pinned commit and 320 cycles:
 
 ```
 RECEIPT_SHA256        9e45b168282a9b97...   ALL PASS
 DELTA_RECEIPT_SHA256  4fa0d60ad81ef84e...   UNCHANGED
 ```
 
-When a digest differs, it is one of three things. A different pin, a different cycle count, or a real
-finding. Check in that order, because the third is the rarest and the most expensive to assume.
+When a digest differs, it is one of three things: a different pin, a different cycle count, or a real
+finding. Check them in that order. The third is the rarest and the most expensive to assume.
 
 ## What this does not claim
 
-WASI gives no file locking and no subprocess, so a seat reached this way runs the classifier and the
-read path and never the concurrency arm. The browser WASI shim is untested. The instrument measures
-models on transcripts written for the purpose, and none of that is a claim about a real deployment.
+- No file locking and no subprocess under WASI. A seat reached this way runs the classifier and the
+  read path, never the concurrency arm.
+- The browser WASI shim is untested.
+- The instrument measures models on transcripts written for the purpose. None of this is a claim about
+  a real deployment.
 
 ## Evidence
 
