@@ -103,6 +103,11 @@ that prompted the work is recorded:
 
 - https://x.com/ryans64022679/status/2126931695962108251
 
+The prompt was a sexist claim. The author's answer — in their own words — was *"I hated the sexism so
+I countered it"*, and the counter was not an argument: it was to build the thing, measure it on nine
+machines, and publish receipts nobody has to take on trust. That is the twist. An assertion about who
+can do this work is answered by an artifact that runs on any machine its author can get hold of.
+
 ## What this does not claim
 
 - Nothing about the browser WASI-shim leg — untested.
