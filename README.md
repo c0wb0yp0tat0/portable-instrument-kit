@@ -98,8 +98,10 @@ reason it matters was documented before we got here:
   *eigen* = own: the direction a transform cannot budge. A rule that changes under a change of
   runtime or platform was never the rule. That is what the nine seats are for.
 
-The demonstration and its receipts were published in the author's X thread; the thread URL goes here
-when it is live, not before.
+The demonstration and its receipts were announced in this thread, which is also where the challenge
+that prompted the work is recorded:
+
+- https://x.com/ryans64022679/status/2126931695962108251
 
 ## What this does not claim
 
