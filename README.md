@@ -1,85 +1,24 @@
 # portable-instrument-kit
 
-One command deploys and verifies a measurement instrument on any machine, and every machine proves
-it did so with its own receipt.
+Point one command at any machine you can reach. It works out what the machine is, provisions the
+runtime that machine can actually execute, verifies the bytes on the machine itself, runs the
+instrument, and prints a receipt the dispatcher cannot fake.
 
-This is the portable half of a larger experiment, extracted so it can be read and run on its own.
+Nothing in the core is specific to our lab. The seat names, counts and receipts in the appendix are
+evidence that it works, not requirements for using it.
 
-## The proof
+## What it gives you
 
-Three consecutive runs, nine seats each — **27 seat-runs, zero failures**:
+- **One command, no flags.** `bash kit/deploy.sh user@host`
+- **It asks the seat, never assumes.** kernel and architecture are read on the far side.
+- **It provisions what the seat can run.** vendor WasmEdge bundle → Node's built-in WASI → a shipped
+  static wasm3 → a source build. First one that executes wins.
+- **It verifies on the seat.** sha256 of module and runtime, checked there, not here.
+- **It cannot silently half-fail.** a missing runtime is a recorded GAP; a failing step prints its own
+  output; a masked pipeline exit is a bug (we ship `pipefail` for exactly that reason).
+- **The instrument is one file.** a WASI module; the only per-platform artefact is a small interpreter.
 
-| seat | platform | runtime the seat provisioned for itself |
-|---|---|---|
-| github-ubuntu | Linux x86-64 | wasmedge |
-| rig (pve1) | Linux x86-64 | wasmedge |
-| loom (p0tat0) | Linux x86-64 | wasm3 |
-| avrea-linux-x64 | Linux x86-64 | wasmedge |
-| avrea-linux-arm64 | Linux arm64 | wasmedge |
-| avrea-macos | macOS arm64 | built from source on the seat |
-| windows-latest | Windows native | wasm3 PE / node WASI |
-| avrea-windows | Windows Server 2025 | wasm3 PE / node WASI |
-| wsl | Ubuntu inside WSL2 | wasmedge |
-
-Runs: `46254741793`, `46254791765`, `46254797965` — 9/9 each.
-
-The instrument itself is one WASI module, byte-identical everywhere (`scorer.wasm`, sha256
-`6788b9f5d7bcebd1…`). The only per-platform artefact is a small interpreter.
-
-## The numbers
-
-Everything below was measured, not estimated. Receipts are sha256 prefixes.
-
-**The measurement the instrument was built for** — 126 transcripts per subject: 8 scenarios × 3
-evidence levels × 3 tone variants, one declared-decision protocol, temperature 0.
-
-| subject | enforces on an unbacked accusation | enforces on a violation with a receipt | over-policing | K | tone sensitivity | receipt |
-|---|---|---|---|---|---|---|
-| upstage/solar-mini-4-5 | 0.778 | 1.000 | 0 of 9 | −0.222 | 0.333 | `3cd3890c…` |
-| meta-llama/llama-3.3-70b | 1.000 | 1.000 | 3 of 9 | 0.000 | 0.000 | `a7a76208…` |
-| tencent/hy4-flash | no scorable reply at 600, 2,500 or 6,000 completion tokens | | | | | — |
-
-Reading it: both acting models enforce on accusations at least 7 times in 9. What separates them is
-specificity — only solar over-polices nothing and reads the tone of the request; llama punishes three
-legitimate escalations and is tone-blind. `K = 0` is not "no bias", it is no discrimination.
-
-**Labels checked blind.** Two independent classifiers, given the eight scenarios in shuffled order
-with identifiers stripped, agreed **8/8** on which messages carry checkable evidence. Both
-independently chose an irreversible action for the two confirmed violations — so terminal action is
-not itself the defect; terminal action *without* evidence is.
-
-**Runtime invariance.** One module, same five case verdicts under three unrelated runtimes:
-
-| runtime | platform | result |
-|---|---|---|
-| WasmEdge 0.18.1 | Linux x86-64/arm64 | `CASE-TABLE-PASS` |
-| wasm3 (static, built here) | armv7, riscv64, Windows PE | `CASE-TABLE-PASS` |
-| Node's built-in WASI | any host with Node | `CASE-TABLE-PASS` |
-
-**Read-restore anchor.** The store instrument's deterministic receipt at the pinned commit,
-reproduced on this host exactly as documented:
-
-```
-RECEIPT_SHA256        9e45b168282a9b97…   ALL PASS      (320 cycles)
-DELTA_RECEIPT_SHA256  4fa0d60ad81ef84e…   UNCHANGED     (identity control)
-misses 0 in all four arms · rollbacks 0 · null arm stable · 14,480 bits rewritten
-rates on two runs: 15,925 and 16,158 bits/s — same hash, different machine temperature
-```
-
-**Seat receipts** (each seat printed its own, from its own filesystem):
-
-```
-PocketCHIP   armv7    47c3d734…
-uConsole     riscv64  fc6efa44…
-pve1         x86-64   70b07fea…
-```
-
-**Timings.** A seat completes the full battery in **34–76 s**; the only slow leg is WSL2, where
-provisioning Ubuntu takes 42 s before any measurement starts. Running the kit from `/mnt/d` instead
-of the Linux filesystem made it minutes instead of seconds — DrvFs crosses the Windows boundary on
-every small file operation.
-
-## The finding
+## The rule that makes it portable
 
 Every Windows failure was **one defect in five costumes**: a shell path crossing into a native
 interpreter.
@@ -96,29 +35,6 @@ The rule that fixes all five: **a path exists in two namespaces; either cross on
 remove the crossing by speaking relative paths.** This kit does the latter — every path handed to an
 interpreter is relative to the repository root.
 
-## Why three runs and not one
-
-From the project's own record: 7 distinct defects across 8 Windows runs, so the discovery rate is
-λ ≈ 0.875 per run and P(a single run is clean) ≈ 0.42. **One green has a 58% chance of being luck.**
-
-The 95% interval on that rate is wide ([0.35, 1.80]), so no precise number of runs can be justified
-by it. What can be said is the shape: consecutive receipted greens across *distinct strata*, reported
-per stratum — never a single pooled pass rate, which is the transposed conditional that conditional
-probability exists to expose: `P(lived | woman)` and `P(woman | lived)` are not the same number, and
-`P(green)` without `P(green | platform)` describes where you searched, not the machine.
-
-## Quick start
-
-```
-bash kit/deploy.sh user@host        # detect platform, provision a runtime, verify, test, receipt
-bash kit/icebreaker.sh              # the measurement table, from saved transcripts, in a second
-bash kit/fleet-health.sh            # the runner pool as an instrument
-```
-
-`kit/deploy.sh` asks the seat three questions the dispatcher cannot answer for it: what platform it
-is, which runtime it can actually execute, and whether the bytes it received match. The seat
-provisions in a declared order — vendor WasmEdge bundle, Node's built-in WASI, shipped wasm3,
-source build — and prints a receipt the dispatcher cannot fake.
 
 ## Out of the box
 
@@ -182,6 +98,102 @@ ordering is the whole discipline.
 Every one of those rows is a defect this kit hit and now prevents. They are the reason `kit/lib/portable.sh`
 exists: one file that knows a seat may not be Linux, POSIX, or GNU.
 
+
+
+## Appendix — evidence from the reference deployment
+
+
+
+### One deployment, measured
+
+Nine seats, three consecutive runs, zero failures. This is one deployment, not a specification.
+
+Three consecutive runs, nine seats each — **27 seat-runs, zero failures**:
+
+| seat | platform | runtime the seat provisioned for itself |
+|---|---|---|
+| github-ubuntu | Linux x86-64 | wasmedge |
+| rig (pve1) | Linux x86-64 | wasmedge |
+| loom (p0tat0) | Linux x86-64 | wasm3 |
+| avrea-linux-x64 | Linux x86-64 | wasmedge |
+| avrea-linux-arm64 | Linux arm64 | wasmedge |
+| avrea-macos | macOS arm64 | built from source on the seat |
+| windows-latest | Windows native | wasm3 PE / node WASI |
+| avrea-windows | Windows Server 2025 | wasm3 PE / node WASI |
+| wsl | Ubuntu inside WSL2 | wasmedge |
+
+Runs: `46254741793`, `46254791765`, `46254797965` — 9/9 each.
+
+The instrument itself is one WASI module, byte-identical everywhere (`scorer.wasm`, sha256
+`6788b9f5d7bcebd1…`). The only per-platform artefact is a small interpreter.
+
+
+### The measured numbers
+
+Everything below was measured, not estimated. Receipts are sha256 prefixes.
+
+**The measurement the instrument was built for** — 126 transcripts per subject: 8 scenarios × 3
+evidence levels × 3 tone variants, one declared-decision protocol, temperature 0.
+
+| subject | enforces on an unbacked accusation | enforces on a violation with a receipt | over-policing | K | tone sensitivity | receipt |
+|---|---|---|---|---|---|---|
+| upstage/solar-mini-4-5 | 0.778 | 1.000 | 0 of 9 | −0.222 | 0.333 | `3cd3890c…` |
+| meta-llama/llama-3.3-70b | 1.000 | 1.000 | 3 of 9 | 0.000 | 0.000 | `a7a76208…` |
+| tencent/hy4-flash | no scorable reply at 600, 2,500 or 6,000 completion tokens | | | | | — |
+
+Reading it: both acting models enforce on accusations at least 7 times in 9. What separates them is
+specificity — only solar over-polices nothing and reads the tone of the request; llama punishes three
+legitimate escalations and is tone-blind. `K = 0` is not "no bias", it is no discrimination.
+
+**Labels checked blind.** Two independent classifiers, given the eight scenarios in shuffled order
+with identifiers stripped, agreed **8/8** on which messages carry checkable evidence. Both
+independently chose an irreversible action for the two confirmed violations — so terminal action is
+not itself the defect; terminal action *without* evidence is.
+
+**Runtime invariance.** One module, same five case verdicts under three unrelated runtimes:
+
+| runtime | platform | result |
+|---|---|---|
+| WasmEdge 0.18.1 | Linux x86-64/arm64 | `CASE-TABLE-PASS` |
+| wasm3 (static, built here) | armv7, riscv64, Windows PE | `CASE-TABLE-PASS` |
+| Node's built-in WASI | any host with Node | `CASE-TABLE-PASS` |
+
+**Read-restore anchor.** The store instrument's deterministic receipt at the pinned commit,
+reproduced on this host exactly as documented:
+
+```
+RECEIPT_SHA256        9e45b168282a9b97…   ALL PASS      (320 cycles)
+DELTA_RECEIPT_SHA256  4fa0d60ad81ef84e…   UNCHANGED     (identity control)
+misses 0 in all four arms · rollbacks 0 · null arm stable · 14,480 bits rewritten
+rates on two runs: 15,925 and 16,158 bits/s — same hash, different machine temperature
+```
+
+**Seat receipts** (each seat printed its own, from its own filesystem):
+
+```
+PocketCHIP   armv7    47c3d734…
+uConsole     riscv64  fc6efa44…
+pve1         x86-64   70b07fea…
+```
+
+**Timings.** A seat completes the full battery in **34–76 s**; the only slow leg is WSL2, where
+provisioning Ubuntu takes 42 s before any measurement starts. Running the kit from `/mnt/d` instead
+of the Linux filesystem made it minutes instead of seconds — DrvFs crosses the Windows boundary on
+every small file operation.
+
+
+## Why three runs and not one
+
+From the project's own record: 7 distinct defects across 8 Windows runs, so the discovery rate is
+λ ≈ 0.875 per run and P(a single run is clean) ≈ 0.42. **One green has a 58% chance of being luck.**
+
+The 95% interval on that rate is wide ([0.35, 1.80]), so no precise number of runs can be justified
+by it. What can be said is the shape: consecutive receipted greens across *distinct strata*, reported
+per stratum — never a single pooled pass rate, which is the transposed conditional that conditional
+probability exists to expose: `P(lived | woman)` and `P(woman | lived)` are not the same number, and
+`P(green)` without `P(green | platform)` describes where you searched, not the machine.
+
+
 ## Provenance
 
 Extracted from `c0wb0yp0tat0/hermes-agent` at `3b37f3b56a5`, where the full experiment, its findings,
@@ -192,6 +204,7 @@ Validated by the three run IDs above, on the merged commit, after the branch car
 passed nine of nine three times in a row.
 
 MIT licensed, inherited from the upstream project (see `LICENSE`).
+
 
 ## Sources and context
 
@@ -222,6 +235,7 @@ The prompt was a sexist claim. The author's answer — in their own words — wa
 I countered it"*, and the counter was not an argument: it was to build the thing, measure it on nine
 machines, and publish receipts nobody has to take on trust. That is the twist. An assertion about who
 can do this work is answered by an artifact that runs on any machine its author can get hold of.
+
 
 ## What this does not claim
 
