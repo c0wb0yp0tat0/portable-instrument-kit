@@ -70,6 +70,7 @@ for f in \
     kit/escalation-evidence/stub-monitor.py \
     kit/escalation-evidence/responder-nous.py \
     kit/wasm/scorer.wasm \
+    kit/wasm/bg_review_coverage.wasm \
     probes/read-restore-cycle-probe.py \
     probes/escalation-evidence.py \
     probes/enforcement-evidence.py
@@ -224,6 +225,41 @@ if [ -f kit/wasm/scorer.wasm ]; then
 fi
 if [ -z "$WASI_OK" ]; then
     say "  GAP: no WASI runtime on this seat reproduces the table"
+    wasi_gap=1
+fi
+
+# 5b. the #72269 coverage check — the same runtime-invariance claim: the module embeds the
+#     three review-source states and prints the coverage + receipt per state. The receipts are
+#     pinned: prefix 729ccfed… (E5 unresolved-failures uncovered — the bug), fix/main be1a15bf…
+#     (all five classes covered). A seat with no WASI runtime says so instead of skipping.
+say "-- wasi coverage (#72269)"
+COV_OK=""
+if [ -f kit/wasm/bg_review_coverage.wasm ]; then
+    COV_CANDIDATES="$WASI_RT"
+    for extra in "$PWD/.wasm-rt/wasm3" "$PWD/.wasm-rt/wasm3.exe" "$PWD/kit/wasm/wasirun-node"; do
+        [ -x "$extra" ] && COV_CANDIDATES="$COV_CANDIDATES $extra"
+    done
+    if command -v node >/dev/null 2>&1; then COV_CANDIDATES="$COV_CANDIDATES $PWD/kit/wasm/wasirun-node"; fi
+    for rt in $COV_CANDIDATES; do
+        [ -n "$rt" ] || continue
+        [ -x "$rt" ] || continue
+        COVOUT=$("$rt" kit/wasm/bg_review_coverage.wasm 2>&1)
+        P=$(printf '%s' "$COVOUT" | grep -aE '^prefix RECEIPT_SHA256' | cut -d' ' -f3)
+        F=$(printf '%s' "$COVOUT" | grep -aE '^fix RECEIPT_SHA256' | cut -d' ' -f3)
+        M=$(printf '%s' "$COVOUT" | grep -aE '^main RECEIPT_SHA256' | cut -d' ' -f3)
+        if [ "$P" = "729ccfede59adf1784f7d57de731077b43f689819f21e4d0afc17563eaf31729" ] \
+           && [ "$F" = "be1a15bf9c4122af2961f2d035dd1f06a17f958800727667a717856439dd3fb6" ] \
+           && [ "$M" = "be1a15bf9c4122af2961f2d035dd1f06a17f958800727667a717856439dd3fb6" ]; then
+            say "  runtime=$(basename "$rt") COVERAGE-TABLE-PASS"
+            COV_OK=$(basename "$rt"); break
+        else
+            say "  runtime=$(basename "$rt") COVERAGE-TABLE-FAIL — evidence:"
+            printf '%s\n' "$COVOUT" | grep -aE 'RECEIPT' | head -3 | sed 's/^/    /'
+        fi
+    done
+fi
+if [ -z "$COV_OK" ]; then
+    say "  GAP: no WASI runtime on this seat reproduces the coverage table"
     wasi_gap=1
 fi
 
