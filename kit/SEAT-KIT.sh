@@ -206,7 +206,7 @@ if [ -f kit/wasm/scorer.wasm ]; then
     for rt in $CANDIDATES; do
         [ -n "$rt" ] || continue
         [ -x "$rt" ] || continue
-        WXOUT=$(${PYTHON:-python3} kit/wasm/xcheck.py --cases --runtime "$rt" 2>&1)
+        WXOUT=$(${PYTHON:-python3} kit/wasm/xcheck.py --cases --runtime "$(pypath "$rt")" 2>&1)
         WX=$(printf '%s' "$WXOUT" | grep -aoE 'CASE-TABLE-PASS|CASE-TABLE-FAIL' | tail -1)
         if [ "${WX:-}" = "CASE-TABLE-PASS" ]; then
             say "  runtime=$(basename "$rt") CASE-TABLE-PASS"

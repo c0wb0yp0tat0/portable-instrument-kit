@@ -1,0 +1,4 @@
+# The kit verifies byte-exact fixtures (sha256) and runs shell/Python sources.
+# Check text out as LF on every platform so a Windows seat sees the same bytes
+# as Linux/macOS; binary files are still detected and left untouched.
+* text=auto eol=lf
