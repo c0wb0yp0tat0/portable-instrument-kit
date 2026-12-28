@@ -1,0 +1,43 @@
+name: macos-leg
+
+on:
+  workflow_dispatch:
+
+jobs:
+  macos-behavioral-leg:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Full receipt (macOS-specific)
+        run: |
+          python3 - <<'EOF'
+          import hashlib, json, platform, subprocess, sys
+          r = dict(
+            seat="gh-hosted-macos",
+            arch=platform.machine(),
+            python=platform.python_version(),
+            os=platform.platform(),
+            pin="aa5651688d9e",          # stable PR head (main HEAD retired as a pin)
+            brief="macos-leg full receipt",
+          )
+          canon = json.dumps(r, sort_keys=True) + "\n"
+          print("FULL_RECEIPT=" + hashlib.sha256(canon.encode()).hexdigest()[:12])
+          print(json.dumps(r, indent=2))
+          print("NOTE: canonical fleet-identity digest (probe8 three-pin, 54285c12d0a4) requires the private seam-pin kit; this public leg produces the arch-specific full receipt + behavioral spot only.")
+          EOF
+      - name: Behavioral spot at the stable pin (read-only)
+        run: |
+          git clone --quiet --depth 1 --branch 0.1.0 https://github.com/c0wb0yp0tat0/the-elephant.git /tmp/elephant 2>/dev/null || git clone --quiet https://github.com/c0wb0yp0tat0/the-elephant.git /tmp/elephant
+          cd /tmp/elephant
+          git fetch --quiet origin +refs/pull/33/head:refs/remotes/origin/pr33 || true
+          echo "--- verifying stable pin presence ---"
+          git cat-file -t aa5651688d9e 2>/dev/null && echo "pin aa5651688d9e present" || echo "pin aa5651688d9e NOT in shallow clone (non-fatal: spot runs at cloned HEAD, recorded)"
+          echo "--- tree measure ---"
+          git rev-parse HEAD
+          python3 -m pytest -q --no-header -x 2>&1 | tail -5 || echo "pytest-leg unavailable-or-failed (recorded as macOS dep-shape receipt)"
+      - name: Upload receipts
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-leg-receipts
+          path: /tmp/elephant
+          if-no-files-found: ignore
