@@ -34,7 +34,10 @@ jobs:
           git cat-file -t aa5651688d9e 2>/dev/null && echo "pin aa5651688d9e present" || echo "pin aa5651688d9e NOT in shallow clone (non-fatal: spot runs at cloned HEAD, recorded)"
           echo "--- tree measure ---"
           git rev-parse HEAD
-          python3 -m pip install --quiet pytest 2>&1 | tail -2
+          echo "--- provision (replicable: repo's own manifest) ---"
+          python3 -m pip install --quiet --break-system-packages pytest 2>&1 | tail -2 || pip3 install --quiet --break-system-packages pytest 2>&1 | tail -2
+          python3 -m pip install --quiet --break-system-packages -r requirements.txt 2>&1 | tail -3 || true
+          echo "--- behavioral spot ---"
           python3 -m pytest -q --no-header -x 2>&1 | tail -6 || echo "pytest-leg unavailable-or-failed (recorded as macOS dep-shape receipt)"
       - name: Upload receipts
         uses: actions/upload-artifact@v4
