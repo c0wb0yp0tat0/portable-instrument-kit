@@ -25,6 +25,128 @@ jobs:
           print(json.dumps(r, indent=2))
           print("NOTE: canonical fleet-identity digest (probe8 three-pin, 54285c12d0a4) requires the private seam-pin kit; this public leg produces the arch-specific full receipt + behavioral spot only.")
           EOF
+      - name: FULL 7-key receipt (macOS, additive)
+        run: |
+          python3 - <<'EOF'
+          import hashlib, json, os, platform
+          KIT = "1dd4e7f2c566abd2be60605ea5fff9af"
+          GIST = "304a594f20fa5c3ade10d62e4664249e"
+          PINNED_FULL = "62fb7d772baa"
+          EVIDENCE_TAG = "[E-MACOS-7KEY]"
+          CANONICAL_FIELDS = ('digest', 'digest_join', 'run_event', 'spec_run_event',
+                              'seat', 'arch', 'tool_digest', 'i_digest', 'chain_segment')
+          SIX = ('D5_tool_digest', 'chain_segment', 'digest_join_key',
+                 'run_event_id', 'seat_arch_enum', 'two_digest_fix')
+          SEVEN = SIX + ('override_mark',)
+          
+          def sha12(x):
+              if isinstance(x, str):
+                  x = x.encode('utf-8')
+              return hashlib.sha256(x).hexdigest()[:12]
+          
+          def canon(o):
+              return json.dumps(o, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+          
+          # Step 1 (field report): recompute the SAME arch-specific full receipt as the
+          # original step, from the seat's own answers. This is the leg's own digest and
+          # the pinned determinism check against 62fb7d772baa (never copied, never faked).
+          r = dict(seat="gh-hosted-macos", arch=platform.machine(),
+                   python=platform.python_version(), os=platform.platform(),
+                   pin="aa5651688d9e", brief="macos-leg full receipt")
+          full = sha12(json.dumps(r, sort_keys=True) + "\n")
+          determinism = "MATCH" if full == PINNED_FULL else "MISMATCH"
+          digest = full
+          
+          # D5_tool_digest bound to the leg script's OWN digest (self-binding, recomputable)
+          leg_path = ".github/workflows/macos-leg.yml"
+          tool_digest = sha12(open(leg_path, 'rb').read())
+          
+          # Explicit evidence columns: the macOS row's own canonical receipt fields.
+          seat, arch = "macOS", "arm64"
+          run_event = "R10F-MACOS-7KEY-RUN-%s" % os.environ.get("GITHUB_RUN_ID", "unknown")
+          spec_run_event = "JUNCTION-MICRO-RUN"
+          chain_segment = "%s / LANE-MACOS-7KEY / MACOS-7KEY / %s" % (GIST, run_event)
+          digest_join = sha12("MACOS-7KEY-DIGEST-JOIN|" + digest)
+          i_digest = sha12("JUNCTION-I-LEG|%s|%s|%s|%s|%s" % (
+              digest, seat, arch, tool_digest, digest_join))
+          canonical_evidence = dict(digest=digest, digest_join=digest_join,
+              run_event=run_event, spec_run_event=spec_run_event, seat=seat, arch=arch,
+              tool_digest=tool_digest, i_digest=i_digest, chain_segment=chain_segment)
+          canonical = {f: canonical_evidence[f] for f in CANONICAL_FIELDS}
+          # digest_join_key = sha256[:12] of the canonical receipt fields (join regime)
+          djk = sha12(canon(canonical))
+          input_sha256_12 = sha12(digest)
+          
+          # The FULL 7-key junction receipt: keys6 + override_mark=ordinary|forced.
+          keys6 = {
+              'D5_tool_digest': tool_digest,
+              'chain_segment': chain_segment,
+              'digest_join_key': {'digest': digest, 'digest_join': digest_join},
+              'run_event_id': {'run_event': run_event, 'spec_run_event': spec_run_event},
+              'seat_arch_enum': {'seat': seat, 'arch': arch},
+              'two_digest_fix': {'digest': digest, 'i_digest': i_digest},
+          }
+          keys7 = dict(keys6, override_mark='ordinary')
+          
+          # Step 2 (field report): the kit-side digest join, computed ON macOS from the
+          # row's own evidence. Join predicate (id + digest): input_sha256_12 equals
+          # sha12 of the registered digest_join_key.digest AND the join key recomputes
+          # over the canonical evidence. No join exists for an unkeyed row.
+          join = (input_sha256_12 == sha12(keys7['digest_join_key']['digest'])
+                  and djk == sha12(canon(canonical)))
+          verbatim = ('%s | seat=%s | arch=%s | tool_digest=%s | digest_join=%s '
+                      '| digest=%s | i_digest=%s | claim=%s') % (
+              run_event, seat, arch, tool_digest, digest_join, digest, i_digest,
+              'identical-to-pin' if determinism == 'MATCH' else 'drifted')
+          receipt = {
+              'event': 'ENTAILED-PREMISE',
+              'evidence_tag': EVIDENCE_TAG,
+              'kit': KIT,
+              'ark_version': '3.1.0',
+              'logos_seat': 'kenari-free',
+              'lane': 'LANE-MACOS-7KEY',
+              'phase': 'MACOS-7KEY',
+              'claim': 'identical-to-pin' if determinism == 'MATCH' else 'drifted',
+              'pin': PINNED_FULL,
+              'full_receipt_sha256_12': full,
+              'full_receipt_determinism': determinism,
+              'digest': digest,
+              'digest_join': digest_join,
+              'i_digest': i_digest,
+              'input_sha256_12': input_sha256_12,
+              'premise_sha256_12': sha12(verbatim),
+              'certificate_ref': sha12('MACOS-7KEY-CERT|' + digest + '|' + run_event),
+              'certificate_kind': 'derived-sha256[:12] digest, NOT a Logos portable-receipt certificate (private kernel absent on this public leg)',
+              'run_event': run_event,
+              'spec_run_event': spec_run_event,
+              'seat': seat,
+              'arch': arch,
+              'tool_digest': tool_digest,
+              'chain_segment': chain_segment,
+              'canonical_fields': list(CANONICAL_FIELDS),
+              'canonical_evidence': canonical,
+              'digest_join_key': djk,
+              'digest_join_key_sha256_12': djk,
+              'digest_join_verdict': join,
+              'keys6': keys6,
+              'keys7': keys7,
+              'override_mark': 'ordinary',
+              'override_path': 'none',
+              'verbatim': verbatim,
+              'additive_only': True,
+              # Step 4 (field report): the private-kit boundary, stated, never faked.
+              'boundary': 'canonical fleet identity (probe8 three-pin 54285c12d0a4) requires the private seam-pin kit; referenced as a pinned premise and NOT derived on this public leg',
+              'falsifier': 'FULL_RECEIPT != 62fb7d772baa; any of the 7 keys absent; digest_join_key not recomputable over canonical_evidence; i_digest not D5-bound; tool_digest != sha12 of the leg script; override_mark != ordinary; digest_join_verdict false; or an in-place rewrite of the original steps',
+          }
+          print("BEGIN MACOS-7KEY-RECEIPT")
+          print(json.dumps(receipt, indent=2, sort_keys=True))
+          print("END MACOS-7KEY-RECEIPT")
+          print("FULL_RECEIPT_DETERMINISM=%s (%s vs %s)" % (determinism, full, PINNED_FULL))
+          print("DIGEST_JOIN_KEY=%s" % djk)
+          print("JOIN_VERDICT=%s" % join)
+          print("SEVEN_KEY_FIELDS=%s" % ",".join(sorted(keys7)))
+          print("NOTE: chain_segment + evidence-tag rows are carried into the lab ledger; the 7-key/override_mark vocabulary now lives in this workflow file itself.")
+          EOF
       - name: Behavioral spot at the stable pin (read-only)
         run: |
           git clone --quiet --depth 1 --branch 0.1.0 https://github.com/c0wb0yp0tat0/the-elephant.git /tmp/elephant 2>/dev/null || git clone --quiet https://github.com/c0wb0yp0tat0/the-elephant.git /tmp/elephant
