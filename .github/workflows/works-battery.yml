@@ -50,11 +50,12 @@ permissions:
 jobs:
   battery:
     name: works battery / ${{ matrix.label }}
-    if: ${{ inputs.label == matrix.label }}
+    if: ${{ inputs.label != 'macos' }}
     strategy:
       fail-fast: false
       matrix:
-        label: [rig, loom, c0wb0y]
+        # one dispatch = one enabled label = exactly one matrix leg
+        label: ${{ fromJSON(format('["{0}"]', inputs.label)) }}
     runs-on: [self-hosted, "${{ matrix.label }}"]
     timeout-minutes: 20
     steps:
