@@ -1,0 +1,29 @@
+name: etym-os portability
+
+# The lab seats (x86_64, aarch64, armv7l, riscv64, xtensa) already agree on one attestation digest.
+# These runners are independent machines on OSes and architectures the lab does not have, so a
+# match here is evidence the canonical form is a property of the FORMAT rather than of our rig.
+on:
+  push:
+    paths:
+      - 'etym-os-probe/**'
+      - '.github/workflows/etym-os-portability.yml'
+  workflow_dispatch:
+
+jobs:
+  digest:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        py: ['3.10', '3.13']
+    runs-on: ${{ matrix.os }}
+    name: ${{ matrix.os }} py${{ matrix.py }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.py }}
+      - name: one manifest, one digest
+        shell: bash
+        run: python etym-os-probe/probe.py
