@@ -15,6 +15,15 @@ import sys
 # runners under test - a path bug here would fail the job for a reason unrelated to the digest.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+# A Windows console defaults to cp1252, so printing the canonical JSON (which carries the Chinese
+# note) raises UnicodeEncodeError BEFORE the assertion is even reached. Measured on windows-latest:
+# the digest was correct and the job still failed. Force UTF-8 on stdout and never let a reporting
+# limitation masquerade as a record mismatch.
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
+except Exception:
+    pass
+
 import attest
 
 EXPECTED = "21e4ae64a940a04e4a60f7317fdaa540d8e1b52f51a3d79c692fba9824158bf3"
